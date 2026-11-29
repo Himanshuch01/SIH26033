@@ -3,7 +3,7 @@
 {% block content %}
 {% with l=object %}
 <div class="pagehead"><div><h1>{{ l.crop|cname:lang }}{% if l.variety %}, {{ l.variety }}{% endif %}</h1>
-  <p class="muted" style="margin:6px 0 0">{{ l.farmer.display_name }}, {{ l.village }}, {{ l.district }}. Harvested {{ l.harvest_date|date:"j M" }}.</p></div>
+  <p class="muted" style="margin:6px 0 0">{{ l.farmer.display_name }}, {{ l.village }}, {{ l.district }}. Harvested {{ l.harvest_date|date:"j M" }}.{% if l.is_stale %} <span class="pill cancelled">Older stock</span>{% endif %}</p></div>
   {% if user == l.farmer %}<a class="btn alt" href="{% url 'market:listing_update' l.pk %}">Edit listing</a>{% endif %}</div>
 <div class="cols two">
   <div class="stack">

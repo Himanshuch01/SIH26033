@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView
 
@@ -14,7 +15,7 @@ from pricing import services as price_services
 
 from . import cart as cart_api
 from .forms import AddToCartForm, BidForm, CheckoutForm, ListingForm, RequirementForm
-from .models import Bid, Crop, Listing, Order, OrderItem, Requirement
+from .models import Activity, Bid, Crop, Listing, Order, OrderItem, Requirement
 from .services import annotate_listings, listing_breakdown, order_breakdown
 
 
@@ -57,7 +58,21 @@ class ListingListView(ListView):
         keep = self.request.GET.copy()
         keep.pop("page", None)
         ctx["qs"] = keep.urlencode()
+        ctx["full_qs"] = self.request.GET.urlencode()
         return ctx
+
+
+def listing_rows_fragment(request):
+    view = ListingListView(request=request)
+    qs = view.get_queryset()
+    from django.core.paginator import Paginator
+    paginator = Paginator(qs, ListingListView.paginate_by)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    listings = annotate_listings(list(page_obj))
+    return render(request, "market/_listing_rows.html", {
+        "listings": listings,
+        "full_qs": request.GET.urlencode(),
+    })
 
 
 class ListingDetailView(DetailView):
@@ -155,6 +170,8 @@ def checkout(request):
         try:
             with transaction.atomic():
                 slot = DeliverySlot.objects.select_for_update().get(pk=form.cleaned_data["slot"].pk)
+                if slot.is_past_cutoff:
+                    raise StockError("Booking cutoff for this truck has passed. Pick another one.")
                 if slot.kg_left < total_kg:
                     raise StockError("That truck filled up while you were checking out. Pick another one.")
                 stock = {l.pk: l for l in Listing.objects.select_for_update().filter(pk__in=[x["listing"].pk for x in lines])}
@@ -170,6 +187,10 @@ def checkout(request):
                                              mandi_ref_kg=(quintal / 100) if quintal else 0, grade=l.grade)
                     l.quantity_kg -= line["qty"]
                     l.save(update_fields=["quantity_kg"])
+                Activity.objects.create(
+                    kind="order_placed",
+                    text=f"{request.user.display_name} ordered {total_kg:g} kg on {slot.route}.",
+                )
         except StockError as e:
             messages.error(request, str(e))
             return redirect("market:cart")
@@ -217,6 +238,10 @@ def order_cancel(request, pk):
             item.listing.save(update_fields=["quantity_kg"])
         order.status = "cancelled"
         order.save(update_fields=["status"])
+        Activity.objects.create(
+            kind="order_cancelled",
+            text=f"{request.user.display_name} cancelled Order #{order.pk}.",
+        )
     messages.success(request, "Order cancelled and the stock returned to the farmers.")
     return redirect(order)
 
@@ -254,6 +279,10 @@ def requirement_detail(request, pk):
             bid = form.save(commit=False)
             bid.requirement, bid.farmer = req, user
             bid.save()
+            Activity.objects.create(
+                kind="bid_placed",
+                text=f"{user.display_name} bid {bid.quantity_kg_per_week:g} kg/wk for {req.crop.name}.",
+            )
             messages.success(request, "Your bid is on the board.")
             return redirect(req)
     return render(request, "market/requirement_detail.html", {
@@ -288,6 +317,10 @@ def bid_decide(request, pk, action):
         if req.remaining_kg <= 0:
             req.status = "filled"
             req.save(update_fields=["status"])
+        Activity.objects.create(
+            kind="bid_accepted",
+            text=f"{request.user.display_name} accepted {bid.farmer.display_name}'s bid for {req.crop.name}.",
+        )
         messages.success(request, f"Accepted {bid.farmer}'s bid for {bid.quantity_kg_per_week:g} kg/week.")
     else:
         bid.status = "rejected"
@@ -329,4 +362,54 @@ def dashboard(request):
     return render(request, "market/dashboard_buyer.html", {
         "orders": user.orders.select_related("slot").prefetch_related("items")[:5],
         "reqs": user.requirements.select_related("crop").annotate(n_bids=Count("bids")),
+    })
+
+
+@role_required("farmer")
+def farmer_orders_fragment(request):
+    items = list(
+        OrderItem.objects.filter(listing__farmer=request.user)
+        .exclude(order__status="cancelled")
+        .select_related("order__buyer", "listing__crop", "order__slot")
+        .order_by("-order__created_at")[:8]
+    )
+    return render(request, "market/_farmer_orders.html", {"items": items})
+
+
+def requirement_bids_fragment(request, pk):
+    req = get_object_or_404(Requirement, pk=pk)
+    user = request.user
+    return render(request, "market/_requirement_bids.html", {
+        "req": req,
+        "bids": req.bids.select_related("farmer", "listing"),
+        "is_owner": user.is_authenticated and req.buyer_id == user.pk,
+    })
+
+
+@login_required
+def desk_today(request):
+    if not request.user.is_staff:
+        messages.error(request, "Staff access required.")
+        return redirect("core:home")
+    today = timezone.localdate()
+    orders_today = list(
+        Order.objects.filter(created_at__date=today)
+        .exclude(status="cancelled")
+        .select_related("buyer", "slot")
+        .prefetch_related("items__listing__crop")
+        .order_by("-created_at")
+    )
+    items_today = [item for o in orders_today for item in o.items.all()]
+    kg_moved = sum((i.quantity_kg for i in items_today), Decimal(0))
+    farmer_earnings = sum((i.line_total for i in items_today), Decimal(0))
+    trucks = list(DeliverySlot.objects.filter(dispatch_date__gte=today).order_by("dispatch_date"))
+    for s in trucks:
+        s.cells = s.meter_cells()
+    return render(request, "market/desk_today.html", {
+        "today": today,
+        "orders": orders_today,
+        "orders_count": len(orders_today),
+        "kg_moved": kg_moved,
+        "farmer_earnings": farmer_earnings,
+        "trucks": trucks,
     })

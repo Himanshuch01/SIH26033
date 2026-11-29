@@ -1,12 +1,14 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import User
 from logistics.models import DeliverySlot
-from market.models import Bid, Listing, Order, Requirement, grade_from_scores
+from market.models import Activity, Bid, Listing, Order, OrderItem, Requirement, grade_from_scores
 from market.services import split
 from pricing import services as price_services
 
@@ -227,6 +229,105 @@ class FlowTests(TestCase):
         self.assertContains(self.client.get(reverse("logistics:preview"), {"slot": slot.pk, "kg": "100"}), "per kg" if False else "Delivery is")
         self.assertEqual(self.client.get(reverse("pricing:hint"), {"crop": Listing.objects.first().crop_id}).status_code, 200)
         self.assertEqual(self.client.get(reverse("logistics:meter", args=[slot.pk])).status_code, 200)
+
+    def test_activity_feed_created_and_polled(self):
+        Activity.objects.all().delete()
+        # 1. Order placed & cancelled
+        self.client.login(username="greenbasket", password="demo123")
+        l = Listing.objects.filter(farmer__username="gurpreet", crop__name="Tomato").first()
+        self.client.post(reverse("market:cart_add", args=[l.pk]), {"qty": "15"})
+        slot = DeliverySlot.objects.open_slots().first()
+        self.client.post(reverse("market:checkout"), {"slot": slot.pk, "address": "Secret Street 99", "note": ""})
+        order = Order.objects.filter(buyer__username="greenbasket").latest("pk")
+        self.assertTrue(Activity.objects.filter(kind="order_placed").exists())
+        placed_text = Activity.objects.filter(kind="order_placed").first().text
+        self.assertNotIn("Secret Street 99", placed_text)
+
+        self.client.post(reverse("market:order_cancel", args=[order.pk]))
+        self.assertTrue(Activity.objects.filter(kind="order_cancelled").exists())
+
+        # 2. Bid placed & accepted
+        r = Requirement.objects.get(crop__name="Spinach")
+        r.min_grade = "B"
+        r.save()
+        self.client.login(username="harjinder", password="demo123")
+        l_spin = Listing.objects.get(farmer__username="harjinder", crop__name="Spinach")
+        self.client.post(r.get_absolute_url(), {"listing": l_spin.pk, "quantity_kg_per_week": "60", "price_per_kg": "28", "note": ""})
+        bid = r.bids.get()
+        self.assertTrue(Activity.objects.filter(kind="bid_placed").exists())
+
+        self.client.login(username="rasoi", password="demo123")
+        self.client.post(reverse("market:bid_decide", args=[bid.pk, "accept"]))
+        self.assertTrue(Activity.objects.filter(kind="bid_accepted").exists())
+
+        # 3. Live polling endpoint & home page panel
+        resp = self.client.get(reverse("core:activity_fragment"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'hx-trigger="every 8s"')
+        home_resp = self.client.get(reverse("core:home"))
+        self.assertContains(home_resp, "Recent activity")
+
+    def test_slot_cutoff_refuses_past_cutoff_checkout(self):
+        today = timezone.localdate()
+        past_cutoff_slot = DeliverySlot.objects.create(
+            route="Cutoff Test Route", dispatch_date=today, capacity_kg=1000, vehicle_cost=3000, status="open"
+        )
+        self.assertTrue(past_cutoff_slot.is_past_cutoff)
+
+        self.client.login(username="greenbasket", password="demo123")
+        l = Listing.objects.filter(quantity_kg__gt=20, is_active=True).first()
+        self.client.post(reverse("market:cart_add", args=[l.pk]), {"qty": "10"})
+        before_orders = Order.objects.count()
+        resp = self.client.post(reverse("market:checkout"), {
+            "slot": past_cutoff_slot.pk, "address": "Ludhiana", "note": ""
+        })
+        self.assertEqual(resp.status_code, 200)  # re-renders checkout form with validation error
+        self.assertEqual(Order.objects.count(), before_orders)
+
+    def test_farmer_live_orders_panel_isolation(self):
+        # Create an order containing ONLY balwinder's listing
+        balwinder_listing = Listing.objects.filter(farmer__username="balwinder", quantity_kg__gt=20).first()
+        slot = DeliverySlot.objects.open_slots().first()
+        buyer = User.objects.get(username="rasoi")
+        isolated_order = Order.objects.create(buyer=buyer, slot=slot, address="Test addr", status="placed")
+        OrderItem.objects.create(
+            order=isolated_order, listing=balwinder_listing,
+            quantity_kg=Decimal("10"), price_per_kg=balwinder_listing.price_per_kg, grade=balwinder_listing.grade
+        )
+
+        # Gurpreet fetches their live orders fragment -> must NOT see isolated_order
+        self.client.login(username="gurpreet", password="demo123")
+        resp = self.client.get(reverse("market:farmer_orders_fragment"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, f"#{isolated_order.pk}")
+
+        # Non-farmer cannot access farmer_orders_fragment
+        self.client.login(username="rasoi", password="demo123")
+        resp_buyer = self.client.get(reverse("market:farmer_orders_fragment"))
+        self.assertEqual(resp_buyer.status_code, 302)
+
+    def test_stale_days_and_desk_today_and_daily_slots(self):
+        # Stale listing flag
+        old_listing = Listing.objects.filter(is_active=True).first()
+        old_listing.harvest_date = timezone.localdate() - timedelta(days=10)
+        old_listing.save(update_fields=["harvest_date"])
+        self.assertTrue(old_listing.is_stale)
+        self.assertContains(self.client.get(old_listing.get_absolute_url()), "Older stock")
+
+        # create_daily_slots idempotency
+        call_command("create_daily_slots", verbosity=0)
+        count_after_first = DeliverySlot.objects.count()
+        call_command("create_daily_slots", verbosity=0)
+        self.assertEqual(DeliverySlot.objects.count(), count_after_first)
+
+        # /desk/today/ staff-only check
+        self.client.login(username="gurpreet", password="demo123")
+        self.assertEqual(self.client.get(reverse("desk_today")).status_code, 302)
+        User.objects.create_superuser("staffcheck", "s@example.com", "pass123")
+        self.client.login(username="staffcheck", password="pass123")
+        resp_staff = self.client.get(reverse("desk_today"))
+        self.assertEqual(resp_staff.status_code, 200)
+        self.assertContains(resp_staff, "Today's operations")
 
     def test_register_creates_farmer(self):
         resp = self.client.post(reverse("accounts:register"), {

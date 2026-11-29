@@ -74,6 +74,14 @@ class Listing(models.Model):
     def grade_multiplier(self):
         return GRADE_MULT[self.grade]
 
+    @property
+    def is_stale(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        days = getattr(settings, "STALE_DAYS", 5)
+        return self.harvest_date < timezone.localdate() - timedelta(days=days)
+
 
 class Order(models.Model):
     STATUS = [("placed", "Placed"), ("dispatched", "On the truck"), ("delivered", "Delivered"), ("cancelled", "Cancelled")]
@@ -170,3 +178,22 @@ class Bid(models.Model):
 
     def __str__(self):
         return f"{self.farmer} bids {self.quantity_kg_per_week} kg @ ₹{self.price_per_kg}"
+
+
+class Activity(models.Model):
+    KIND = [
+        ("order_placed", "Order placed"),
+        ("order_cancelled", "Order cancelled"),
+        ("bid_placed", "Bid placed"),
+        ("bid_accepted", "Bid accepted"),
+    ]
+    created_at = models.DateTimeField(auto_now_add=True)
+    kind = models.CharField(max_length=20, choices=KIND)
+    text = models.CharField(max_length=240)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name_plural = "activities"
+
+    def __str__(self):
+        return f"[{self.kind}] {self.text}"

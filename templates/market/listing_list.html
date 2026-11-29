@@ -13,17 +13,7 @@
   </form>
   <div class="scroll"><table class="ledger">
     <thead><tr><th>{{ t.crop }}</th><th>{{ t.grade }}</th><th>{{ t.farmer }}</th><th class="r">{{ t.qty }}</th><th class="r">{{ t.price }}</th><th class="r">{{ t.mandi }}</th><th>{{ t.trend }}</th></tr></thead>
-    <tbody>{% for l in listings %}
-      <tr>
-        <td><a class="who" href="{{ l.get_absolute_url }}"><span class="swatch" style="background:{{ l.crop.swatch }}"></span>{{ l.crop|cname:lang }}</a>{% if l.variety %}<span class="sub">{{ l.variety }}</span>{% endif %}</td>
-        <td><span class="stamp {{ l.grade }}">{{ l.grade }}</span></td>
-        <td>{{ l.farmer.display_name }}<span class="sub">{{ l.village }}, {{ l.district }}</span></td>
-        <td class="n">{{ l.quantity_kg|kg }}</td>
-        <td class="n"><strong>{{ l.price_per_kg|inr:2 }}</strong>{% if l.vs_mandi_pct is not None %}<span class="sub {% if l.vs_mandi_pct > 0 %}over{% else %}under{% endif %}">{{ l.vs_mandi_pct|floatformat:0 }}% vs mandi</span>{% endif %}</td>
-        <td class="n muted">{{ l.mandi_kg|inr:2 }}</td>
-        <td>{% sparkline l.trend %}</td>
-      </tr>
-    {% empty %}<tr><td colspan="7" class="empty">Nothing matches those filters. Clear a filter or check back after the next harvest.</td></tr>{% endfor %}</tbody>
+    {% include "market/_listing_rows.html" %}
   </table></div>
   {% if is_paginated %}<div class="pager">
     {% if page_obj.has_previous %}<a href="?{{ qs }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}

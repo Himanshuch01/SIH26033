@@ -76,3 +76,19 @@ class DeliverySlot(models.Model):
         done = min(done, CELLS)
         yours = min(yours, CELLS - done)
         return ["f"] * done + ["e"] * yours + ["o"] * (CELLS - done - yours)
+
+    @property
+    def cutoff_at(self):
+        from datetime import datetime, timedelta
+        from django.conf import settings
+
+        cutoff_t = getattr(settings, "SLOT_CUTOFF_TIME", None)
+        if cutoff_t is None:
+            return None
+        cutoff_dt = datetime.combine(self.dispatch_date - timedelta(days=1), cutoff_t)
+        return timezone.make_aware(cutoff_dt, timezone.get_current_timezone())
+
+    @property
+    def is_past_cutoff(self):
+        c = self.cutoff_at
+        return bool(c and timezone.now() >= c)

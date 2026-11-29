@@ -36,8 +36,29 @@
   {% block content %}{% endblock %}
 </div></main>
 <footer><div class="wrap">
-  <span>Fasal Bazaar is a college Django project built around SIH26033: fewer middlemen, honest prices, shared trucks.</span>
-  <span>Mandi prices shown are sample data unless imported from Agmarknet.</span>
+  <div class="footer-col">
+    <strong class="footer-brand">Fasal Bazaar <small>फ़सल बाज़ार</small></strong>
+    <p>A direct farm-to-buyer marketplace built for Farmers — fewer middlemen, honest prices, shared trucks.</p>
+    <p class="small muted">Built with Django ·</p>
+  </div>
+  <div class="footer-col">
+    <strong>Explore</strong>
+    <ul class="footer-links">
+      <li><a href="{% url 'market:listing_list' %}">{{ t.nav_market }}</a></li>
+      <li><a href="{% url 'market:requirement_list' %}">{{ t.nav_requirements }}</a></li>
+      <li><a href="{% url 'logistics:board' %}">{{ t.nav_trucks }}</a></li>
+      <li><a href="{% url 'pricing:insights' %}">{{ t.nav_prices }}</a></li>
+    </ul>
+  </div>
+  <div class="footer-col">
+    <strong>How it works</strong>
+    <ul class="footer-links">
+      <li>Farmer lists produce with grade A / B / C</li>
+      <li>Price set against today's mandi rate</li>
+      <li>Buyer orders, cost splits farmer · fee · truck</li>
+      <li>Staff dispatches shared truck, buyer confirms</li>
+    </ul>
+  </div>
 </div></footer>
 </body>
 </html>

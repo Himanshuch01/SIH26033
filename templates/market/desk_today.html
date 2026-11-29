@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load ledger %}
+{% block title %}Today's desk{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>Today's operations</h1>
+    <p class="muted" style="margin:6px 0 0">{{ today|date:"l, j M Y" }} (staff view)</p>
+  </div>
+  <a class="btn alt" href="{% url 'logistics:board' %}">Trucks board</a>
+</div>
+
+<section class="slip" style="margin-bottom:24px">
+  <dl class="kv" style="grid-template-columns:repeat(3,auto);gap:4px 40px;justify-content:start">
+    <dt>Orders today</dt><dt>Kg moved</dt><dt>Farmer earnings</dt>
+    <dd class="num" style="font-size:1.4rem">{{ orders_count }}</dd>
+    <dd class="num" style="font-size:1.4rem">{{ kg_moved|kg:1 }}</dd>
+    <dd class="num" style="font-size:1.4rem">{{ farmer_earnings|inr:2 }}</dd>
+  </dl>
+</section>
+
+<div class="cols two">
+  <section class="slip tight">
+    <div class="head"><h2>Orders placed today</h2></div>
+    <div class="scroll">
+      <table class="ledger">
+        <thead><tr><th>Order</th><th>Buyer</th><th>Truck</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td><a class="who" href="{{ o.get_absolute_url }}">#{{ o.pk }}</a></td>
+              <td>{{ o.buyer.display_name }}</td>
+              <td>{{ o.slot.route }}</td>
+              <td><span class="pill {{ o.status }}">{{ o.get_status_display }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="empty">No orders placed today yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="slip tight">
+    <div class="head"><h2>Trucks filling</h2></div>
+    {% for slot in trucks %}
+      {% include "logistics/_meter.html" %}
+    {% empty %}
+      <p class="empty">No upcoming trucks scheduled.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

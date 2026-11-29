@@ -1,0 +1,11 @@
+<section class="slip tight" hx-get="{% url 'core:activity_fragment' %}" hx-trigger="every 8s" hx-swap="outerHTML">
+  <div class="head"><h3>Recent activity</h3></div>
+  {% for a in activities %}
+    <div class="truck" style="padding:10px 18px">
+      <div style="font-size:.9rem">{{ a.text }}</div>
+      <div class="small muted">{{ a.created_at|timesince }} ago</div>
+    </div>
+  {% empty %}
+    <p class="empty">No recent activity yet.</p>
+  {% endfor %}
+</section>

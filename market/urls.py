@@ -5,6 +5,7 @@ from . import views
 app_name = "market"
 urlpatterns = [
     path("", views.ListingListView.as_view(), name="listing_list"),
+    path("rows-fragment/", views.listing_rows_fragment, name="listing_rows_fragment"),
     path("listing/new/", views.listing_create, name="listing_create"),
     path("listing/<int:pk>/", views.ListingDetailView.as_view(), name="listing_detail"),
     path("listing/<int:pk>/edit/", views.listing_update, name="listing_update"),
@@ -19,7 +20,9 @@ urlpatterns = [
     path("requirements/", views.requirement_list, name="requirement_list"),
     path("requirements/new/", views.requirement_create, name="requirement_create"),
     path("requirements/<int:pk>/", views.requirement_detail, name="requirement_detail"),
+    path("requirements/<int:pk>/bids-fragment/", views.requirement_bids_fragment, name="requirement_bids_fragment"),
     path("bids/<int:pk>/withdraw/", views.bid_withdraw, name="bid_withdraw"),
     path("bids/<int:pk>/<str:action>/", views.bid_decide, name="bid_decide"),
     path("desk/", views.dashboard, name="dashboard"),
+    path("desk/orders-fragment/", views.farmer_orders_fragment, name="farmer_orders_fragment"),
 ]

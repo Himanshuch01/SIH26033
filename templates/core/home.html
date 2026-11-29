@@ -40,6 +40,7 @@
       <div class="head"><h2>{{ t.trucks_filling }}</h2><a href="{% url 'logistics:board' %}">All trucks</a></div>
       {% for slot in slots %}{% include "logistics/_meter.html" %}{% empty %}<p class="empty">No trucks scheduled.</p>{% endfor %}
     </section>
+    {% include "core/_activity_feed.html" %}
     <section class="slip">
       <h2>How an order works</h2>
       <ol class="steps">

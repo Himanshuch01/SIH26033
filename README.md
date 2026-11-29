@@ -37,6 +37,67 @@ The seeded mandi prices are **sample data** (seasonal pattern + noise) so the fo
 To use real Agmarknet / data.gov.in prices:
 `python manage.py import_prices prices.csv` with columns `commodity, market, date, modal_price` (₹/quintal).
 The 55% mandi-chain mark-up in `settings.py` (`RETAIL_MARKUP_PCT`) is an **assumption** you can change and justify in the viva.
+To seed the demo without generating sample prices (e.g. after running `fetch_prices`):
+`python manage.py seed_demo --no-prices`
+
+## Running it daily
+
+Two management commands keep prices and truck slots current:
+
+- `python manage.py fetch_prices` — fetches Punjab mandi modal prices from data.gov.in using `DATA_GOV_API_KEY`
+- `python manage.py create_daily_slots` — creates tomorrow's delivery slots for all `ROUTES` in `settings.py`
+
+Options for `fetch_prices`:
+
+| Flag | Effect |
+|---|---|
+| `--days N` | Fetch last N days of arrival dates (default 7) |
+| `--dry-run` | Parse and report without writing to DB |
+| `--discover` | List all commodity / market names the API returns, with alias match status |
+| `--purge-sample` | Delete `source="sample"` rows before fetching real data |
+
+### Setup: API key
+
+1. Copy `.env.example` to `.env` in the project root.
+2. Fill in your free [data.gov.in](https://data.gov.in) API key: `DATA_GOV_API_KEY=abc123…`
+3. `.env` is listed in `.gitignore` — it will never be committed.
+
+Run once to verify aliases before scheduling:
+
+```bash
+python manage.py fetch_prices --discover
+python manage.py fetch_prices --dry-run
+```
+
+### Windows Task Scheduler (recommended)
+
+Use the included batch script — it activates the venv and appends a timestamped log:
+
+```
+scripts\run_daily_fetch.bat
+```
+
+Schedule it via Task Scheduler UI:
+1. Open **Task Scheduler → Create Basic Task**
+2. Name: `FasalBazaar_FetchPrices`
+3. Trigger: **Daily**, 06:00
+4. Action: **Start a program** → `D:\khetkhata\khetkhata\scripts\run_daily_fetch.bat`
+5. Start In: `D:\khetkhata\khetkhata`
+6. Set `DATA_GOV_API_KEY` in **System Environment Variables** (Control Panel → Advanced System Settings → Environment Variables) — **not** in the `.bat` file.
+
+Or via command-line (Administrator PowerShell):
+
+```bat
+schtasks /Create /TN "FasalBazaar_FetchPrices" /TR "D:\khetkhata\khetkhata\scripts\run_daily_fetch.bat" /SC DAILY /ST 06:00 /F
+schtasks /Create /TN "FasalBazaar_DailySlots"  /TR "cmd /c cd /d D:\khetkhata\khetkhata && python manage.py create_daily_slots" /SC DAILY /ST 06:05 /F
+```
+
+### Linux / macOS (`cron`)
+
+```cron
+0 6 * * * cd /path/to/fasalbazaar && DATA_GOV_API_KEY=your_key /path/to/venv/bin/python manage.py fetch_prices >> /var/log/fasalbazaar_prices.log 2>&1
+5 6 * * * cd /path/to/fasalbazaar && /path/to/venv/bin/python manage.py create_daily_slots >> /var/log/fasalbazaar_slots.log 2>&1
+```
 
 ## Django concepts covered (for the CA / viva)
 

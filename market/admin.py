@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Bid, Crop, Listing, Order, OrderItem, Requirement
+from .models import Activity, Bid, Crop, Listing, Order, OrderItem, Requirement
 
 
 @admin.register(Crop)
@@ -38,3 +38,9 @@ class RequirementAdmin(admin.ModelAdmin):
     list_display = ("crop", "buyer", "quantity_kg_per_week", "status", "created_at")
     list_filter = ("status", "crop")
     inlines = [BidInline]
+
+
+@admin.register(Activity)
+class ActivityAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "kind", "text")
+    list_filter = ("kind",)

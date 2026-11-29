@@ -1,0 +1,14 @@
+{% load ledger %}
+<tbody hx-get="{% url 'market:listing_rows_fragment' %}{% if full_qs %}?{{ full_qs }}{% endif %}" hx-trigger="every 8s" hx-swap="outerHTML">
+  {% for l in listings %}
+    <tr>
+      <td><a class="who" href="{{ l.get_absolute_url }}"><span class="swatch" style="background:{{ l.crop.swatch }}"></span>{{ l.crop|cname:lang }}</a>{% if l.is_stale %} <span class="pill cancelled" style="font-size:.74rem">Older stock</span>{% endif %}{% if l.variety %}<span class="sub">{{ l.variety }}</span>{% endif %}</td>
+      <td><span class="stamp {{ l.grade }}">{{ l.grade }}</span></td>
+      <td>{{ l.farmer.display_name }}<span class="sub">{{ l.village }}, {{ l.district }}</span></td>
+      <td class="n">{{ l.quantity_kg|kg }}</td>
+      <td class="n"><strong>{{ l.price_per_kg|inr:2 }}</strong>{% if l.vs_mandi_pct is not None %}<span class="sub {% if l.vs_mandi_pct > 0 %}over{% else %}under{% endif %}">{{ l.vs_mandi_pct|floatformat:0 }}% vs mandi</span>{% endif %}</td>
+      <td class="n muted">{{ l.mandi_kg|inr:2 }}</td>
+      <td>{% sparkline l.trend %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="empty">Nothing matches those filters. Clear a filter or check back after the next harvest.</td></tr>{% endfor %}
+</tbody>

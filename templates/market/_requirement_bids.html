@@ -1,0 +1,11 @@
+{% load ledger %}
+<section class="slip tight" hx-get="{% url 'market:requirement_bids_fragment' req.pk %}" hx-trigger="every 8s" hx-swap="outerHTML">
+  <div class="head"><h2>Bids, lowest price first</h2></div>
+  <div class="scroll">
+    <table class="ledger"><tbody>{% for b in bids %}<tr><td class="who">{{ b.farmer.display_name }}<span class="sub">{{ b.farmer.village }}{% if b.listing %}, Grade {{ b.listing.grade }}{% endif %}{% if b.note %}. {{ b.note }}{% endif %}</span></td><td class="n">{{ b.quantity_kg_per_week|kg }}/wk</td><td class="n">{{ b.price_per_kg|inr:2 }}</td>
+    <td><span class="pill {{ b.status }}">{{ b.get_status_display }}</span>{% if is_owner and b.status == "pending" %}
+      <form method="post" action="{% url 'market:bid_decide' b.pk 'accept' %}" style="display:inline">{% csrf_token %}<button class="btn sm" type="submit">Accept</button></form>
+      <form method="post" action="{% url 'market:bid_decide' b.pk 'reject' %}" style="display:inline">{% csrf_token %}<button class="linkbtn small" type="submit">Decline</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td class="empty">No bids yet.</td></tr>{% endfor %}</tbody></table>
+  </div>
+</section>

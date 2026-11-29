@@ -1,9 +1,24 @@
 """Django settings for Fasal Bazaar (SIH26033 farm-to-buyer marketplace)."""
 import os
+from datetime import time
 from decimal import Decimal
 from pathlib import Path
 
+# Load .env from project root (DATA_GOV_API_KEY and other local secrets).
+# python-dotenv is already installed; fall back to a tiny manual parser if not.
 BASE_DIR = Path(__file__).resolve().parent.parent
+_dotenv_path = BASE_DIR / ".env"
+try:
+    from dotenv import load_dotenv
+    load_dotenv(_dotenv_path)
+except ImportError:
+    # Tiny fallback: read KEY=VALUE lines, skip comments and blanks
+    if _dotenv_path.exists():
+        for _line in _dotenv_path.read_text(encoding="utf-8").splitlines():
+            _line = _line.strip()
+            if _line and not _line.startswith("#") and "=" in _line:
+                _k, _, _v = _line.partition("=")
+                os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-secret-change-before-deploying")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
@@ -80,3 +95,33 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ---- Business rules (change these in viva to show they are configurable) ----
 PLATFORM_FEE_PCT = Decimal("2.0")      # % of the farmer's amount kept by the platform
 RETAIL_MARKUP_PCT = Decimal("55")      # assumed mandi-chain mark-up over the mandi modal price
+ROUTES = [
+    ("Samrala → Ludhiana city", 1200, Decimal("3600")),
+    ("Doraha → Phagwara", 1000, Decimal("3800")),
+    ("Nakodar → Jalandhar", 800, Decimal("2400")),
+    ("Machhiwara → Ludhiana city", 1500, Decimal("4200")),
+]
+SLOT_CUTOFF_TIME = time(20, 0)         # booking cutoff on the evening before dispatch_date
+STALE_DAYS = 5                         # listings harvested more than this many days ago are flagged
+
+# ---- data.gov.in Agmarknet price fetch ----
+DATA_GOV_API_KEY = os.environ.get("DATA_GOV_API_KEY", "")
+DATA_GOV_RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070"
+DATA_GOV_STATE = "Punjab"
+# Map Crop.name -> list of commodity names the API might use (case-insensitive).
+# Run: python manage.py fetch_prices --discover   to see the actual names from the API
+# and update this dict accordingly.
+COMMODITY_ALIASES = {
+    "Tomato":      ["Tomato", "Tamatar"],
+    "Potato":      ["Potato", "Aloo"],
+    "Onion":       ["Onion", "Pyaj"],
+    "Cauliflower": ["Cauliflower", "Gobhi", "Phool Gobhi"],
+    "Cabbage":     ["Cabbage", "Band Gobhi"],
+    "Spinach":     ["Spinach", "Palak"],
+    "Carrot":      ["Carrot", "Gajar"],
+    "Green Peas":  ["Green Peas", "Peas", "Pea"],
+    "Wheat":       ["Wheat", "Gehun"],
+    "Maize":       ["Maize", "Corn", "Makka"],
+    "Kinnow":      ["Kinnow", "Kinnow Mandarin", "Kinoo"],
+    "Moong":       ["Moong", "Green Gram", "Moong Dal"],
+}

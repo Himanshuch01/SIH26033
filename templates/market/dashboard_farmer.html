@@ -11,9 +11,7 @@
       <table class="ledger"><thead><tr><th>{{ t.crop }}</th><th>{{ t.grade }}</th><th class="r">{{ t.qty }}</th><th class="r">{{ t.price }}</th><th class="r">Fair band</th><th></th></tr></thead>
       <tbody>{% for l in listings %}<tr><td><a class="who" href="{{ l.get_absolute_url }}">{{ l.crop|cname:lang }}</a>{% if not l.is_active %}<span class="sub">hidden</span>{% endif %}</td><td><span class="stamp {{ l.grade }}">{{ l.grade }}</span></td><td class="n">{{ l.quantity_kg|kg }}</td><td class="n">{{ l.price_per_kg|inr:2 }}</td><td class="n muted">{{ l.fair_kg|inr:2 }}</td><td><a href="{% url 'market:listing_update' l.pk %}">Edit</a></td></tr>
       {% empty %}<tr><td colspan="6" class="empty">You haven't listed anything yet. <a href="{% url 'market:listing_create' %}">List your first crop</a>.</td></tr>{% endfor %}</tbody></table></div></section>
-    <section class="slip tight"><div class="head"><h2>Recent orders</h2><a href="{% url 'market:order_list' %}">All orders</a></div><div class="scroll">
-      <table class="ledger"><tbody>{% for i in items %}<tr><td><a href="{% url 'market:order_detail' i.order.pk %}">#{{ i.order.pk }}</a></td><td>{{ i.listing.crop }}, {{ i.quantity_kg|kg }}</td><td>{{ i.order.buyer.display_name }}</td><td class="n">{{ i.line_total|inr:2 }}</td><td><span class="pill {{ i.order.status }}">{{ i.order.get_status_display }}</span></td></tr>
-      {% empty %}<tr><td class="empty">No orders yet.</td></tr>{% endfor %}</tbody></table></div></section>
+    {% include "market/_farmer_orders.html" %}
   </div>
   <aside class="stack">
     <section class="slip tight"><div class="head"><h3>Buyers who need your crops</h3></div>

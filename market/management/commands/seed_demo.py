@@ -79,11 +79,15 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true")
+        parser.add_argument("--no-prices", action="store_true", help="Skip generating sample MandiPrice rows")
 
     def handle(self, *args, **opts):
         rng = random.Random(26033)
         if opts["reset"]:
-            for m in (Bid, Requirement, OrderItem, Order, Listing, DeliverySlot, MandiPrice, Crop):
+            models_to_clear = [Bid, Requirement, OrderItem, Order, Listing, DeliverySlot]
+            if not opts["no_prices"]:
+                models_to_clear.extend([MandiPrice, Crop])
+            for m in models_to_clear:
                 m.objects.all().delete()
             User.objects.filter(is_superuser=False).delete()
 
@@ -92,7 +96,7 @@ class Command(BaseCommand):
             crops[name], _ = Crop.objects.update_or_create(
                 name=name, defaults=dict(name_hi=hi, name_pa=pa, category=cat, swatch=sw))
 
-        if not MandiPrice.objects.exists():
+        if not opts["no_prices"] and not MandiPrice.objects.exists():
             today = timezone.localdate()
             rows = []
             for name, _, _, _, _, base, amp, peak in CROPS:
@@ -127,15 +131,18 @@ class Command(BaseCommand):
         if not Listing.objects.exists():
             today = timezone.localdate()
             prices = current_price_map()
-            for fu, crop, variety, stock, mn, _price, (a, b, c), age, desc in LISTINGS:
+            for fu, crop, variety, stock, mn, fallback_price, (a, b, c), age, desc in LISTINGS:
                 f = users[fu]
                 c_obj = crops[crop]
                 grade = grade_from_scores(a, b, c)
-                mandi_kg = prices[c_obj.pk] / Decimal(100)
-                grade_mandi = mandi_kg * GRADE_MULT[grade]
-                # Price falls between 0.95 and 1.15 of mandi price per kg for its grade
-                factor = Decimal(str(round(rng.uniform(0.96, 1.14), 2)))
-                price = max(round(grade_mandi * factor, 2), Decimal("1.00"))
+                if c_obj.pk in prices:
+                    mandi_kg = prices[c_obj.pk] / Decimal(100)
+                    grade_mandi = mandi_kg * GRADE_MULT[grade]
+                    # Price falls between 0.95 and 1.15 of mandi price per kg for its grade
+                    factor = Decimal(str(round(rng.uniform(0.96, 1.14), 2)))
+                    price = max(round(grade_mandi * factor, 2), Decimal("1.00"))
+                else:
+                    price = Decimal(str(fallback_price))
                 Listing.objects.create(farmer=f, crop=c_obj, variety=variety, quantity_kg=stock, min_order_kg=mn,
                                        price_per_kg=price, freshness=a, uniformity=b, blemish=c,
                                        harvest_date=today - timedelta(days=age), village=f.village,
@@ -165,7 +172,8 @@ class Command(BaseCommand):
                 for key, qty in items:
                     l = lst[key]
                     OrderItem.objects.create(order=o, listing=l, quantity_kg=qty, price_per_kg=l.price_per_kg,
-                                             mandi_ref_kg=prices[l.crop_id] / 100, grade=l.grade)
+                                             mandi_ref_kg=(prices[l.crop_id] / 100) if l.crop_id in prices else 0,
+                                             grade=l.grade)
                     l.quantity_kg -= qty
                     l.save(update_fields=["quantity_kg"])
 

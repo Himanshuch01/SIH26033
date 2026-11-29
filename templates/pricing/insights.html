@@ -1,7 +1,14 @@
 {% extends "base.html" %}{% load ledger %}
 {% block title %}Mandi prices{% endblock %}
 {% block content %}
-<div class="pagehead"><div><h1>{{ t.nav_prices }}</h1><p class="muted" style="margin:6px 0 0">Weekly modal prices in ₹ per quintal, and a seasonal forecast you can read.</p></div>
+<div class="pagehead"><div><h1>{{ t.nav_prices }}</h1><p class="muted" style="margin:6px 0 0">Weekly modal prices in ₹ per quintal, and a seasonal forecast you can read.</p>
+  <p class="small muted" style="margin:4px 0 0">
+    {% if price_data_source == "data.gov.in" or price_data_source == "agmarknet" %}
+      Prices last updated: <strong>{{ price_freshness|date:"j M Y" }}</strong> — source: {{ price_data_source }}
+    {% else %}
+      Sample data only — run <span class="mono">python manage.py fetch_prices</span> to import live prices.
+    {% endif %}
+  </p></div>
   <form method="get" class="filters" style="border:0;padding:0"><div><label for="crop">{{ t.crop }}</label><select id="crop" name="crop" onchange="this.form.submit()">{% for c in crops %}<option value="{{ c.pk }}" {% if c == crop %}selected{% endif %}>{{ c|cname:lang }}</option>{% endfor %}</select></div><noscript><div class="fit"><button class="btn sm">Show</button></div></noscript></form></div>
 {% if fc %}
 <div class="cols two">
@@ -21,11 +28,13 @@
     </section>
   </aside>
 </div>
+{% endif %}
+{% if markets %}
 <section class="slip tight" style="margin-top:24px"><div class="head"><h2>Latest by mandi</h2></div>
   <div class="scroll">
   <table class="ledger"><thead><tr><th>Market</th><th>Date</th><th class="r">₹ / quintal</th></tr></thead>
   <tbody>{% for m in markets %}<tr><td>{{ m.market }}</td><td>{{ m.date|date:"j M" }}</td><td class="n">{{ m.modal_price|inr }}</td></tr>{% endfor %}</tbody></table>
   </div>
 </section>
-{% else %}<div class="slip empty">No price history yet. Run <span class="mono">python manage.py seed_demo</span> or import Agmarknet data with <span class="mono">import_prices</span>.</div>{% endif %}
+{% elif not fc %}<div class="slip empty">No price history yet. Run <span class="mono">python manage.py seed_demo</span> or import Agmarknet data with <span class="mono">import_prices</span>.</div>{% endif %}
 {% endblock %}

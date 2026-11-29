@@ -3,6 +3,8 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from market import views as market_views
+
 admin.site.site_header = "Fasal Bazaar admin"
 admin.site.site_title = "Fasal Bazaar"
 
@@ -12,6 +14,7 @@ urlpatterns = [
     path("market/", include("market.urls")),
     path("trucks/", include("logistics.urls")),
     path("prices/", include("pricing.urls")),
+    path("desk/today/", market_views.desk_today, name="desk_today"),
     path("", include("core.urls")),
 ]
 if settings.DEBUG:

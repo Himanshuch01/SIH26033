@@ -63,6 +63,8 @@ class CheckoutForm(forms.Form):
 
     def clean_slot(self):
         slot = self.cleaned_data["slot"]
+        if slot.is_past_cutoff:
+            raise forms.ValidationError("Booking cutoff for this truck has passed. Pick a later truck.")
         if slot.kg_left < self.total_kg:
             raise forms.ValidationError(f"Only {slot.kg_left:.0f} kg of space is left on this truck. Pick another one.")
         return slot

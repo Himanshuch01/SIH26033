@@ -4,7 +4,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.models import User
 from logistics.models import DeliverySlot
-from market.models import Listing
+from market.models import Activity, Listing
 from market.services import annotate_listings, listing_breakdown
 
 from .i18n import STRINGS
@@ -36,8 +36,15 @@ def home(request):
         "sample_split": sample_split,
         "farmer_count": User.objects.filter(role="farmer").count(),
         "listing_count": Listing.objects.filter(is_active=True).count(),
+        "activities": Activity.objects.all()[:10],
     }
     return render(request, "core/home.html", ctx)
+
+
+def activity_fragment(request):
+    return render(request, "core/_activity_feed.html", {
+        "activities": Activity.objects.all()[:10],
+    })
 
 
 def set_lang(request, code):
