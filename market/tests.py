@@ -263,9 +263,9 @@ class FlowTests(TestCase):
         # 3. Live polling endpoint & home page panel
         resp = self.client.get(reverse("core:activity_fragment"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'hx-trigger="every 8s"')
+        self.assertContains(resp, 'hx-trigger="every 5s"')
         home_resp = self.client.get(reverse("core:home"))
-        self.assertContains(home_resp, "Recent activity")
+        self.assertContains(home_resp, "Live activity")
 
     def test_slot_cutoff_refuses_past_cutoff_checkout(self):
         today = timezone.localdate()
@@ -335,3 +335,92 @@ class FlowTests(TestCase):
             "district": "Y", "org_name": "", "password1": "Str0ngPass!9", "password2": "Str0ngPass!9"})
         self.assertEqual(resp.status_code, 302)
         self.assertTrue(User.objects.get(username="newfarmer").is_farmer)
+
+    def test_live_polling_panels_and_e2e_flow(self):
+        """End-to-end farmer/buyer flow + live 5s HTMX fragment verification."""
+        Activity.objects.all().delete()
+        gurpreet_listing = Listing.objects.filter(farmer__username="gurpreet", is_active=True, quantity_kg__gte=20).first()
+        slot = DeliverySlot.objects.open_slots().first()
+        qty_before = gurpreet_listing.quantity_kg
+        filled_before = slot.filled_kg
+        cost_before = slot.cost_per_kg()
+
+        # Anonymous users cannot access authenticated live panels
+        for url in [
+            reverse("market:farmer_orders_fragment"),
+            reverse("market:farmer_stats_fragment"),
+            reverse("market:order_list_fragment"),
+        ]:
+            self.assertEqual(self.client.get(url).status_code, 302)
+
+        # (a)-(b) rasoi adds gurpreet listing to cart and checks out on an open truck
+        self.client.login(username="rasoi", password="demo123")
+        self.client.post(reverse("market:cart_add", args=[gurpreet_listing.pk]), {"qty": "10"})
+        resp = self.client.post(reverse("market:checkout"), {"slot": slot.pk, "address": "Model Town, Ludhiana", "note": ""})
+        self.assertEqual(resp.status_code, 302)
+        order = Order.objects.filter(buyer__username="rasoi").latest("pk")
+        self.assertEqual(order.items.count(), 1)
+        self.assertEqual(self.client.session.get("cart", {}), {})
+
+        gurpreet_listing.refresh_from_db()
+        self.assertEqual(gurpreet_listing.quantity_kg, qty_before - Decimal("10"))
+        self.assertEqual(slot.filled_kg, filled_before + Decimal("10"))
+        self.assertLessEqual(slot.cost_per_kg(), cost_before)
+
+        # Anonymous cannot access order_status_fragment either
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("market:order_status_fragment", args=[order.pk])).status_code, 302)
+
+        # Market listing rows fragment & truck meter & preview & home activity reflect updated stock/truck
+        rows_resp = self.client.get(reverse("market:listing_rows_fragment"), {"crop": gurpreet_listing.crop_id})
+        self.assertEqual(rows_resp.status_code, 200)
+        self.assertContains(rows_resp, f"{int(gurpreet_listing.quantity_kg)} kg")
+        meter_resp = self.client.get(reverse("logistics:meter", args=[slot.pk]))
+        self.assertContains(meter_resp, f"{slot.filled_kg:g} kg")
+        preview_resp = self.client.get(reverse("logistics:preview"), {"slot": slot.pk, "kg": "10"})
+        self.assertContains(preview_resp, "every 5s")
+        act_resp = self.client.get(reverse("core:activity_fragment"))
+        self.assertContains(act_resp, "Rasoi")
+
+        # (a) gurpreet's live desk panels contain the new order & updated earnings
+        self.client.login(username="gurpreet", password="demo123")
+        f_orders = self.client.get(reverse("market:farmer_orders_fragment"))
+        self.assertContains(f_orders, f"#{order.pk}")
+        f_stats = self.client.get(reverse("market:farmer_stats_fragment"))
+        self.assertEqual(f_stats.status_code, 200)
+        self.assertContains(f_stats, "every 5s")
+
+        # (b) Another farmer (harjinder) does NOT see gurpreet's order
+        self.client.login(username="harjinder", password="demo123")
+        h_orders = self.client.get(reverse("market:farmer_orders_fragment"))
+        self.assertNotContains(h_orders, f"#{order.pk}")
+
+        # Staff dispatches truck -> logs truck_dispatched Activity, buyer's live status panels update
+        User.objects.create_superuser("stafflive", "st@example.com", "pass123")
+        self.client.login(username="stafflive", password="pass123")
+        self.client.post(reverse("logistics:dispatch", args=[slot.pk]))
+        self.assertTrue(Activity.objects.filter(kind="truck_dispatched").exists())
+
+        self.client.login(username="rasoi", password="demo123")
+        b_list = self.client.get(reverse("market:order_list_fragment"))
+        self.assertContains(b_list, "On the truck")
+        b_status = self.client.get(reverse("market:order_status_fragment", args=[order.pk]))
+        self.assertContains(b_status, "Confirm delivery")
+
+        # Buyer marks delivered -> live status updates to Delivered
+        self.client.post(reverse("market:order_delivered", args=[order.pk]))
+        b_status_done = self.client.get(reverse("market:order_status_fragment", args=[order.pk]))
+        self.assertContains(b_status_done, "Delivered")
+
+        # Requirement committed-quantity fragment updates on bid accept
+        req = Requirement.objects.get(crop__name="Spinach")
+        req.min_grade = "B"
+        req.save()
+        self.client.login(username="harjinder", password="demo123")
+        l_spin = Listing.objects.get(farmer__username="harjinder", crop__name="Spinach")
+        self.client.post(req.get_absolute_url(), {"listing": l_spin.pk, "quantity_kg_per_week": "50", "price_per_kg": "28", "note": ""})
+        bid = req.bids.get()
+        self.client.login(username="rasoi", password="demo123")
+        self.client.post(reverse("market:bid_decide", args=[bid.pk, "accept"]))
+        comm_resp = self.client.get(reverse("market:requirement_committed_fragment", args=[req.pk]))
+        self.assertContains(comm_resp, "50 kg committed")

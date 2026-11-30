@@ -1,0 +1,5 @@
+{% load ledger %}
+<div hx-get="{% url 'market:requirement_committed_fragment' req.pk %}" hx-trigger="every 5s" hx-swap="outerHTML">
+  <div class="bar" style="margin-top:16px"><span style="width:{{ req.committed_pct|stringformat:'.0f' }}%"></span></div>
+  <p class="small muted" style="margin:0">{{ req.committed_kg|kg }} committed, {{ req.remaining_kg|kg }} still open</p>
+</div>

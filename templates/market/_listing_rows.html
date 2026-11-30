@@ -1,5 +1,5 @@
 {% load ledger %}
-<tbody hx-get="{% url 'market:listing_rows_fragment' %}{% if full_qs %}?{{ full_qs }}{% endif %}" hx-trigger="every 8s" hx-swap="outerHTML">
+<tbody hx-get="{% url 'market:listing_rows_fragment' %}{% if full_qs %}?{{ full_qs }}{% endif %}" hx-trigger="every 5s" hx-swap="outerHTML">
   {% for l in listings %}
     <tr>
       <td><a class="who" href="{{ l.get_absolute_url }}"><span class="swatch" style="background:{{ l.crop.swatch }}"></span>{{ l.crop|cname:lang }}</a>{% if l.is_stale %} <span class="pill cancelled" style="font-size:.74rem">Older stock</span>{% endif %}{% if l.variety %}<span class="sub">{{ l.variety }}</span>{% endif %}</td>

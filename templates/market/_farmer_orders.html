@@ -1,5 +1,5 @@
 {% load ledger %}
-<section class="slip tight" hx-get="{% url 'market:farmer_orders_fragment' %}" hx-trigger="every 8s" hx-swap="outerHTML">
+<section class="slip tight" hx-get="{% url 'market:farmer_orders_fragment' %}" hx-trigger="every 5s" hx-swap="outerHTML">
   <div class="head"><h2>Recent orders</h2><a href="{% url 'market:order_list' %}">All orders</a></div>
   <div class="scroll">
     <table class="ledger"><tbody>{% for i in items %}<tr><td><a href="{% url 'market:order_detail' i.order.pk %}">#{{ i.order.pk }}</a></td><td>{{ i.listing.crop }}, {{ i.quantity_kg|kg }}</td><td>{{ i.order.buyer.display_name }}</td><td class="n">{{ i.line_total|inr:2 }}</td><td><span class="pill {{ i.order.status }}">{{ i.order.get_status_display }}</span></td></tr>

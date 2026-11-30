@@ -184,6 +184,7 @@ class Activity(models.Model):
     KIND = [
         ("order_placed", "Order placed"),
         ("order_cancelled", "Order cancelled"),
+        ("truck_dispatched", "Truck dispatched"),
         ("bid_placed", "Bid placed"),
         ("bid_accepted", "Bid accepted"),
     ]

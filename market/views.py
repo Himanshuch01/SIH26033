@@ -187,9 +187,10 @@ def checkout(request):
                                              mandi_ref_kg=(quintal / 100) if quintal else 0, grade=l.grade)
                     l.quantity_kg -= line["qty"]
                     l.save(update_fields=["quantity_kg"])
+                crops_text = ", ".join(sorted({x["listing"].crop.name for x in lines}))
                 Activity.objects.create(
                     kind="order_placed",
-                    text=f"{request.user.display_name} ordered {total_kg:g} kg on {slot.route}.",
+                    text=f"{request.user.display_name} ordered {total_kg:g} kg {crops_text}, truck {slot.fill_pct:.0f}% full.",
                 )
         except StockError as e:
             messages.error(request, str(e))
@@ -376,6 +377,44 @@ def farmer_orders_fragment(request):
     return render(request, "market/_farmer_orders.html", {"items": items})
 
 
+@role_required("farmer")
+def farmer_stats_fragment(request):
+    listings = list(request.user.listings.all())
+    items = list(
+        OrderItem.objects.filter(listing__farmer=request.user)
+        .exclude(order__status="cancelled")
+    )
+    return render(request, "market/_farmer_stats.html", {
+        "earned": sum((i.line_total for i in items), Decimal(0)),
+        "kg_sold": sum((i.quantity_kg for i in items), Decimal(0)),
+        "stock_value": sum((l.quantity_kg * l.price_per_kg for l in listings if l.is_active), Decimal(0)),
+    })
+
+
+@login_required
+def order_list_fragment(request):
+    if request.user.is_farmer:
+        items = (OrderItem.objects.filter(listing__farmer=request.user)
+                 .select_related("order__buyer", "order__slot", "listing__crop").order_by("-order__created_at"))
+        return render(request, "market/_order_list_table.html", {"items": items, "farmer_view": True})
+    orders = request.user.orders.select_related("slot").prefetch_related("items__listing__crop")
+    return render(request, "market/_order_list_table.html", {"orders": orders, "farmer_view": False})
+
+
+@login_required
+def order_status_fragment(request, pk):
+    order = get_object_or_404(Order.objects.select_related("buyer", "slot"), pk=pk)
+    user = request.user
+    is_owner = order.buyer_id == user.pk
+    my_items = order.items.filter(listing__farmer=user).exists() if user.is_farmer else False
+    if not (is_owner or user.is_staff or my_items):
+        return redirect("market:dashboard")
+    return render(request, "market/_order_detail_status.html", {
+        "order": order,
+        "farmer_view": not (is_owner or user.is_staff),
+    })
+
+
 def requirement_bids_fragment(request, pk):
     req = get_object_or_404(Requirement, pk=pk)
     user = request.user
@@ -384,6 +423,11 @@ def requirement_bids_fragment(request, pk):
         "bids": req.bids.select_related("farmer", "listing"),
         "is_owner": user.is_authenticated and req.buyer_id == user.pk,
     })
+
+
+def requirement_committed_fragment(request, pk):
+    req = get_object_or_404(Requirement, pk=pk)
+    return render(request, "market/_requirement_committed.html", {"req": req})
 
 
 @login_required

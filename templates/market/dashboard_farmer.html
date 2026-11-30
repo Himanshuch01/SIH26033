@@ -2,9 +2,7 @@
 {% block title %}My desk{% endblock %}
 {% block content %}
 <div class="pagehead"><div><h1>{{ user.display_name }}</h1><p class="muted" style="margin:6px 0 0">{{ user.village }}{% if user.district %}, {{ user.district }}{% endif %}</p></div><a class="btn" href="{% url 'market:listing_create' %}">{{ t.sell_produce }}</a></div>
-<section class="slip" style="margin-bottom:24px"><dl class="kv" style="grid-template-columns:repeat(3,auto);gap:4px 40px;justify-content:start">
-  <dt>Earned from orders</dt><dt>Sold</dt><dt>Live stock value</dt>
-  <dd class="num" style="font-size:1.4rem">{{ earned|inr }}</dd><dd class="num" style="font-size:1.4rem">{{ kg_sold|kg }}</dd><dd class="num" style="font-size:1.4rem">{{ stock_value|inr }}</dd></dl></section>
+{% include "market/_farmer_stats.html" %}
 <div class="cols two">
   <div class="stack">
     <section class="slip tight"><div class="head"><h2>My listings</h2></div><div class="scroll">

@@ -1,5 +1,5 @@
-<section class="slip tight" hx-get="{% url 'core:activity_fragment' %}" hx-trigger="every 8s" hx-swap="outerHTML">
-  <div class="head"><h3>Recent activity</h3></div>
+<section class="slip tight" hx-get="{% url 'core:activity_fragment' %}" hx-trigger="every 5s" hx-swap="outerHTML">
+  <div class="head"><h3>Live activity</h3></div>
   {% for a in activities %}
     <div class="truck" style="padding:10px 18px">
       <div style="font-size:.9rem">{{ a.text }}</div>

@@ -1,0 +1,7 @@
+{% load ledger %}
+<section class="slip" style="margin-bottom:24px" hx-get="{% url 'market:farmer_stats_fragment' %}" hx-trigger="every 5s" hx-swap="outerHTML">
+  <dl class="kv" style="grid-template-columns:repeat(3,auto);gap:4px 40px;justify-content:start">
+    <dt>Earned from orders</dt><dt>Sold</dt><dt>Live stock value</dt>
+    <dd class="num" style="font-size:1.4rem">{{ earned|inr }}</dd><dd class="num" style="font-size:1.4rem">{{ kg_sold|kg }}</dd><dd class="num" style="font-size:1.4rem">{{ stock_value|inr }}</dd>
+  </dl>
+</section>

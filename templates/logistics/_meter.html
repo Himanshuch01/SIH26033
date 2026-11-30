@@ -1,5 +1,5 @@
 {% load ledger %}
-<div class="truck" {% if poll %}hx-get="{% url 'logistics:meter' slot.pk %}" hx-trigger="every 15s" hx-swap="outerHTML"{% endif %}>
+<div class="truck" {% if poll %}hx-get="{% url 'logistics:meter' slot.pk %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
   <div class="row"><span class="route">{{ slot.route }}</span><span class="muted">{{ slot.dispatch_date|date:"D j M" }}</span></div>
   <div class="meter" role="img" aria-label="Truck {{ slot.fill_pct|floatformat:0 }} percent full">{% for c in slot.cells %}<i class="{{ c }}"></i>{% endfor %}</div>
   <div class="row small">

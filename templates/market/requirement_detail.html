@@ -5,7 +5,7 @@
 <div class="cols two">
   <div class="stack">
     <section class="slip"><dl class="kv"><dt>Duration</dt><dd>{{ req.weeks }} weeks</dd><dt>Quality</dt><dd>{{ req.get_min_grade_display }}</dd><dt>Highest price</dt><dd class="num">{{ req.max_price_per_kg|inr:2 }}/kg</dd>{% if req.note %}<dt>Note</dt><dd>{{ req.note }}</dd>{% endif %}</dl>
-      <div class="bar" style="margin-top:16px"><span style="width:{{ req.committed_pct|stringformat:'.0f' }}%"></span></div><p class="small muted" style="margin:0">{{ req.committed_kg|kg }} committed, {{ req.remaining_kg|kg }} still open</p></section>
+      {% include "market/_requirement_committed.html" %}</section>
     {% include "market/_requirement_bids.html" %}
   </div>
   <aside>

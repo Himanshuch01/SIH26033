@@ -11,14 +11,15 @@ from .i18n import STRINGS
 
 
 def home(request):
-    listings = list(
+    all_active = list(
         Listing.objects.filter(is_active=True, quantity_kg__gt=0)
-        .select_related("crop", "farmer").order_by("-created_at")[:7]
+        .select_related("crop", "farmer").order_by("-created_at")
     )
-    annotate_listings(listings)
+    annotate_listings(all_active)
+    listings = all_active[:7]
     sample = None
     sample_split = None
-    for l in listings:
+    for l in all_active:
         if l.mandi_kg:
             b = listing_breakdown(l, 10)
             if b.get("saving") and b["saving"] > 0 and b.get("farmer_pct", 0) >= 70:
