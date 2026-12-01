@@ -81,15 +81,15 @@ Schedule it via Task Scheduler UI:
 1. Open **Task Scheduler → Create Basic Task**
 2. Name: `FasalBazaar_FetchPrices`
 3. Trigger: **Daily**, 06:00
-4. Action: **Start a program** → `D:\khetkhata\khetkhata\scripts\run_daily_fetch.bat`
-5. Start In: `D:\khetkhata\khetkhata`
+4. Action: **Start a program** → `D:\fasalbazar\scripts\run_daily_fetch.bat`
+5. Start In: `D:\fasalbazar`
 6. Set `DATA_GOV_API_KEY` in **System Environment Variables** (Control Panel → Advanced System Settings → Environment Variables) — **not** in the `.bat` file.
 
 Or via command-line (Administrator PowerShell):
 
 ```bat
-schtasks /Create /TN "FasalBazaar_FetchPrices" /TR "D:\khetkhata\khetkhata\scripts\run_daily_fetch.bat" /SC DAILY /ST 06:00 /F
-schtasks /Create /TN "FasalBazaar_DailySlots"  /TR "cmd /c cd /d D:\khetkhata\khetkhata && python manage.py create_daily_slots" /SC DAILY /ST 06:05 /F
+schtasks /Create /TN "FasalBazaar_FetchPrices" /TR "D:\fasalbazar\scripts\run_daily_fetch.bat" /SC DAILY /ST 06:00 /F
+schtasks /Create /TN "FasalBazaar_DailySlots"  /TR "cmd /c cd /d D:\fasalbazar && python manage.py create_daily_slots" /SC DAILY /ST 06:05 /F
 ```
 
 ### Linux / macOS (`cron`)

@@ -8,4 +8,5 @@ env/
 .env
 media/
 staticfiles/
+logs/
 .DS_Store
